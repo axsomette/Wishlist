@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Emballé, listes de cadeaux",
+  "short_name": "Emballé",
+  "description": "La liste de cadeaux qui garde le secret.",
+  "lang": "fr",
+  "start_url": "./#/listes",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fbe4ea",
+  "theme_color": "#fbe4ea",
+  "icons": [
+    { "src": "img/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

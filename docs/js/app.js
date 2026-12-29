@@ -4,6 +4,7 @@ import { Account } from './account.js'
 import { Editor } from './editor.js'
 import { Guest } from './guest.js'
 import { Home } from './home.js'
+import './install.js'
 import { Lists } from './lists.js'
 import { Loading, Toaster } from './ui.js'
 
@@ -30,7 +31,7 @@ function Header({ session, guest }) {
       <nav>
         ${session
           ? html`<a href="#/listes">Mes listes</a><button class="link-button" onClick=${async () => { await signOut(); if (!guest) go('/') }}>Se déconnecter</button>`
-          : html`<a href="#/connexion">${guest ? 'Créer ma liste' : 'Se connecter'}</a>`}
+          : html`<a href=${guest ? '#/inscription' : '#/connexion'}>${guest ? 'Créer ma liste' : 'Se connecter'}</a>`}
       </nav>
     </header>`
 }
@@ -48,8 +49,8 @@ function App() {
   if (page === 'cadeaux' && id) content = html`<${Guest} key=${id + userId} token=${id} signedIn=${Boolean(session)} />`
   else if (needsAccount && !session) content = html`<${Account} />`
   else if (page === 'liste' && id) content = html`<${Editor} key=${id} id=${id} />`
-  else if (page === 'listes' || (page === 'connexion' && session)) content = html`<${Lists} firstName=${session.user.user_metadata.first_name} />`
-  else if (page === 'connexion') content = html`<${Account} />`
+  else if (page === 'listes' || (session && (page === 'connexion' || page === 'inscription'))) content = html`<${Lists} firstName=${session.user.user_metadata.first_name} />`
+  else if (page === 'connexion' || page === 'inscription') content = html`<${Account} key=${page} isNew=${page === 'inscription'} />`
   else content = html`<${Home} signedIn=${Boolean(session)} />`
 
   return html`

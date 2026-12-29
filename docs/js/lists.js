@@ -1,6 +1,7 @@
 import { html, useState } from '../vendor/preact.js'
 import { createList, myLists } from './api.js'
 import { endLabel, isEnded, plural } from './format.js'
+import { InstallButton } from './install.js'
 import { ListForm } from './list-form.js'
 import { Failure, Loading, useLoad, Wrap } from './ui.js'
 
@@ -18,7 +19,7 @@ export function Lists({ firstName }) {
         <h1>Votre première liste</h1>
         <p>Un anniversaire, Noël, une naissance : donnez-lui un nom, vous ajouterez les cadeaux ensuite.</p>
         <button class="button button-large" onClick=${() => setCreating(true)}>Créer une liste</button>
-      </section>${form}`
+      </section><${InstallButton} />${form}`
   }
 
   return html`
@@ -40,5 +41,5 @@ export function Lists({ firstName }) {
             </a>
           </li>`)}
       </ul>
-    </section>${form}`
+    </section><${InstallButton} />${form}`
 }

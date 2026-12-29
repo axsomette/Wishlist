@@ -1,5 +1,6 @@
 import { html, useState } from '../vendor/preact.js'
 import { Card } from './card.js'
+import { InstallButton } from './install.js'
 import { Wrap } from './ui.js'
 
 const DEMO = [
@@ -31,7 +32,7 @@ export const Home = ({ signedIn }) => html`
     <div class="hero-text">
       <h1>Tout le monde sait ce qui est pris. Sauf vous.</h1>
       <p>Faites votre liste de cadeaux et envoyez le lien à vos proches. Ils voient ce qui reste à offrir, sans doublon et sans se nommer. Vous gardez la surprise.</p>
-      <a class="button button-large" href=${signedIn ? '#/listes' : '#/connexion'}>${signedIn ? 'Voir mes listes' : 'Créer ma liste'}</a>
+      <a class="button button-large" href=${signedIn ? '#/listes' : '#/inscription'}>${signedIn ? 'Voir mes listes' : 'Créer ma liste'}</a>
     </div>
     <${Demo} />
   </section>
@@ -42,4 +43,5 @@ export const Home = ({ signedIn }) => html`
       <li><h3>Partagez la liste</h3><p>Un seul lien pour la famille et les amis. Ils n’ont pas besoin de compte.</p></li>
       <li><h3>Ouvrez-la après la fête</h3><p>Une fois la date passée, vous décidez quand découvrir ce qui reste.</p></li>
     </ol>
-  </section>`
+  </section>
+  <${InstallButton} />`
