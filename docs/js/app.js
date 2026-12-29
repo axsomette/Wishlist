@@ -6,7 +6,7 @@ import { Guest } from './guest.js'
 import { Home } from './home.js'
 import './install.js'
 import { Lists } from './lists.js'
-import { Loading, Toaster } from './ui.js'
+import { calm, Loading, Toaster } from './ui.js'
 
 const go = (path) => (location.hash = path)
 
@@ -14,23 +14,30 @@ function useRoute() {
   const parse = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   const [route, setRoute] = useState(parse)
   useEffect(() => {
-    const update = () => {
+    // Quand le navigateur sait le faire, le paquet choisi se déplie jusqu'à devenir l'en-tête de la liste.
+    const show = async () => {
       setRoute(parse())
+      await new Promise((r) => setTimeout(r))
       scrollTo(0, 0)
+      document.querySelector('main')?.focus({ preventScroll: true })
     }
+    const update = () => (document.querySelector('.box-chosen') && document.startViewTransition && !calm() ? document.startViewTransition(show) : show())
     addEventListener('hashchange', update)
+    // L'adresse a pu changer entre le premier affichage et ici.
+    setRoute(parse())
     return () => removeEventListener('hashchange', update)
   }, [])
   return route
 }
 
-function Header({ session, guest }) {
+function Header({ session, page }) {
+  const guest = page === 'cadeaux'
   return html`
     <header class=${`site-header ${session ? 'signed-in' : ''}`}>
       <a class="logo" href="#/"><img src="img/icone.svg" alt="" width="34" height="34" /><span class="logo-name">Emballé</span></a>
       <nav>
         ${session
-          ? html`<a href="#/listes">Mes listes</a><button class="link-button" onClick=${async () => { await signOut(); if (!guest) go('/') }}>Se déconnecter</button>`
+          ? html`<a href="#/listes" aria-current=${page === 'listes' ? 'page' : null}>Mes listes</a><button class="link-button" onClick=${async () => { await signOut(); if (!guest) go('/') }}>Se déconnecter</button>`
           : html`<a href=${guest ? '#/inscription' : '#/connexion'}>${guest ? 'Créer ma liste' : 'Se connecter'}</a>`}
       </nav>
     </header>`
@@ -54,8 +61,8 @@ function App() {
   else content = html`<${Home} signedIn=${Boolean(session)} />`
 
   return html`
-    <${Header} session=${session} guest=${page === 'cadeaux'} />
-    <main>${content}</main>
+    <${Header} session=${session} page=${page} />
+    <main tabindex="-1">${content}</main>
     <${Toaster} />`
 }
 

@@ -1,10 +1,10 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact.js'
-import { copyRemaining, deleteList, getList, removeItem, revealList, updateList } from './api.js'
+import { copyRemaining, deleteList, getList, knownList, removeItem, revealList, updateList } from './api.js'
 import { Card } from './card.js'
-import { endLabel, findUrl, isEnded, plural } from './format.js'
+import { findUrl, isEnded, plural } from './format.js'
 import { ItemForm } from './item-form.js'
 import { ListForm } from './list-form.js'
-import { Dialog, Failure, Form, Loading, toast, useLoad, Wrap } from './ui.js'
+import { Cover, Dialog, Failure, Form, Ghosts, toast, useLoad, useTitle, Wrap } from './ui.js'
 
 const shareUrl = (list) => `${location.origin}${location.pathname}#/cadeaux/${list.share_token}`
 
@@ -54,6 +54,11 @@ function AddBar({ onAdd }) {
     </form>`
 }
 
+const EmptyBox = () => html`
+  <svg class="empty-box" viewBox="0 0 160 120" aria-hidden="true">
+    <path class="box-lid" d="M92 20 150 6l5 18-58 15z" /><path class="box-side" d="M22 56h100v56H22z" /><path class="box-lid" d="M14 42h116v18H14z" /><path class="box-ribbon" d="M66 42h14v70H66z" />
+  </svg>`
+
 /** Liste terminée et ouverte : ce qui reste d'un côté, ce qui a été offert de l'autre. */
 function Results({ list, taken, fresh }) {
   const [copying, setCopying] = useState(false)
@@ -88,7 +93,12 @@ export function Editor({ id }) {
     if (list?.revealed_at && !results) revealList(id).then((taken) => setResults({ taken, fresh: false }), (e) => toast(e.message))
   }, [list?.revealed_at])
 
-  if (list === undefined) return error ? html`<${Failure} message=${error} retry=${reload} />` : html`<${Loading} />`
+  useTitle(list?.title)
+
+  if (list === undefined) {
+    if (error) return html`<${Failure} message=${error} retry=${reload} />`
+    return html`<article>${knownList(id) && html`<${Cover} list=${knownList(id)} />`}<${Ghosts} /></article>`
+  }
   if (list === null) return html`<div class="page-message"><h1>Liste introuvable</h1><p>Elle a été supprimée ou appartient à un autre compte.</p><a class="button" href="#/listes">Voir mes listes</a></div>`
 
   const ended = isEnded(list)
@@ -108,26 +118,18 @@ export function Editor({ id }) {
 
   return html`
     <article>
-      <header class="list-head">
-        <div>
-          <h1>${list.title}</h1>
-          <p class="list-meta">Pour ${list.recipient}. ${endLabel(list.ends_at)}.</p>
-          ${list.message && html`<p class="list-message">${list.message}</p>`}
-        </div>
+      <${Cover} list=${list}>
         <div class="list-tools">
           ${!ended && html`<button class="button" onClick=${() => setDialog({ type: 'share' })}>Partager le lien</button>`}
           <button class="button button-quiet" onClick=${() => setDialog({ type: 'settings' })}>Réglages</button>
         </div>
-      </header>
+      <//>
 
       ${ended && !results && !list.revealed_at && html`
         <section class="opening-panel">
-          <div class="opening-gift"><${Wrap} paper=${list.paper} mode="still" /></div>
-          <div>
-            <h2>La liste est terminée</h2>
-            <p>Découvrez ce qui reste quand vous voulez. Une fois ouverte, elle ne pourra plus être prolongée.</p>
-            <button class="button button-large" disabled=${opening} onClick=${open}>${opening ? 'Ouverture…' : 'Voir ce qui reste'}</button>
-          </div>
+          <h2>La liste est terminée</h2>
+          <p>Découvrez ce qui reste quand vous voulez. Une fois ouverte, elle ne pourra plus être prolongée.</p>
+          <button class="button button-large" disabled=${opening} onClick=${open}>${opening ? 'Ouverture…' : 'Voir ce qui reste'}</button>
         </section>`}
 
       ${results
@@ -135,7 +137,7 @@ export function Editor({ id }) {
         : html`
           ${!ended && html`<${AddBar} onAdd=${(url) => setDialog({ type: 'item', url })} />`}
           ${items.length === 0
-            ? !ended && html`<p class="page-message">Votre liste est vide. Collez un premier lien juste au-dessus.</p>`
+            ? !ended && html`<div class="page-message blank"><${EmptyBox} /><p>Votre liste est vide. Collez un premier lien juste au-dessus.</p></div>`
             : html`
               ${!ended && html`<p class="secret-note">Vous ne verrez pas ici ce qui est pris. ${list.ends_at
                 ? 'Vous pourrez ouvrir la liste une fois la date passée.'
@@ -145,7 +147,8 @@ export function Editor({ id }) {
                   <${Card} key=${item.id} item=${item}>
                     ${!ended && html`
                       <button class="button button-quiet" onClick=${() => setDialog({ type: 'item', item })}>Modifier</button>
-                      <button class="link-button" onClick=${() => setDialog({ type: 'remove', item })}>Retirer</button>`}
+                      <button class="icon-button" aria-label="Retirer" title="Retirer" onClick=${() => setDialog({ type: 'remove', item })}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6m4-6v6" /></svg></button>`}
                   <//>`)}
               </ul>`}`}
 

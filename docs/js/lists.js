@@ -3,11 +3,13 @@ import { createList, myLists } from './api.js'
 import { endLabel, isEnded, plural } from './format.js'
 import { InstallButton } from './install.js'
 import { ListForm } from './list-form.js'
-import { Failure, Loading, useLoad, Wrap } from './ui.js'
+import { Failure, Loading, useLoad, useTitle, Wrap } from './ui.js'
 
 export function Lists({ firstName }) {
   const { data: lists, error, reload } = useLoad(myLists, [])
   const [creating, setCreating] = useState(false)
+  const [chosen, setChosen] = useState(null)
+  useTitle('Mes listes')
   if (!lists) return error ? html`<${Failure} message=${error} retry=${reload} />` : html`<${Loading} />`
 
   const form = creating && html`<${ListForm} firstName=${firstName} onClose=${() => setCreating(false)}
@@ -31,7 +33,7 @@ export function Lists({ firstName }) {
       <ul class="boxes">
         ${lists.map((list) => html`
           <li key=${list.id}>
-            <a class="box" href=${`#/liste/${list.id}`}>
+            <a class=${`box ${chosen === list.id ? 'box-chosen' : ''}`} href=${`#/liste/${list.id}`} onClick=${() => setChosen(list.id)}>
               <${Wrap} paper=${list.paper} mode="still" />
               <span class="box-label">
                 <strong>${list.title}</strong>

@@ -1,9 +1,10 @@
 import { html, useState } from '../vendor/preact.js'
 import { signIn, signUp } from './api.js'
-import { Field, Form, Wrap } from './ui.js'
+import { Field, Form, PasswordField, useTitle, Wrap } from './ui.js'
 
 export function Account({ isNew = false }) {
   const [confirm, setConfirm] = useState(false)
+  useTitle(isNew ? 'Créer un compte' : 'Se connecter')
 
   async function submit({ first_name, email, password }) {
     if (!isNew) return signIn(email.trim(), password)
@@ -20,12 +21,10 @@ export function Account({ isNew = false }) {
         <${Form} onSubmit=${submit} submit=${isNew ? 'Créer mon compte' : 'Se connecter'} busy="Un instant…">
           ${isNew && html`<${Field} label="Prénom" hint="Vos proches le verront sur vos listes."><input name="first_name" required maxlength="40" autocomplete="given-name" /><//>`}
           <${Field} label="E-mail"><input name="email" type="email" required autocomplete="email" /><//>
-          <${Field} label="Mot de passe" hint=${isNew && '10 caractères minimum.'}>
-            <input name="password" type="password" required minlength=${isNew ? 10 : undefined} autocomplete=${isNew ? 'new-password' : 'current-password'} />
-          <//>
+          <${PasswordField} hint=${isNew && '10 caractères minimum.'} minlength=${isNew ? 10 : undefined} autocomplete=${isNew ? 'new-password' : 'current-password'} />
         <//>
         <a class="link-button" href=${isNew ? '#/connexion' : '#/inscription'}>${isNew ? 'J’ai déjà un compte' : 'Créer un compte'}</a>
       </div>
-      <div class="account-gift"><${Wrap} paper="pois" /></div>
+      <div class="account-gift"><${Wrap} paper=${isNew ? 'pois' : 'rayures'} /></div>
     </section>`
 }

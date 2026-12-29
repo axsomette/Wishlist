@@ -1,9 +1,9 @@
 import { html, useEffect, useState } from '../vendor/preact.js'
 import { claimItem, getShared, releaseItem } from './api.js'
 import { Card } from './card.js'
-import { endLabel, plural } from './format.js'
+import { plural } from './format.js'
 import { ownedTokens } from './store.js'
-import { Failure, Loading, toast, useLoad, Wrap } from './ui.js'
+import { Cover, Failure, Loading, toast, useLoad, useTitle, Wrap } from './ui.js'
 
 const REFRESH_MS = 15_000
 
@@ -43,6 +43,8 @@ function SharedList({ token }) {
     }
   }, [token])
 
+  useTitle(list?.title)
+
   if (list === undefined) return error ? html`<${Failure} message=${error} retry=${reload} />` : html`<${Loading} />`
   if (list === null) return html`<div class="page-message"><h1>Liste introuvable</h1><p>Vérifiez le lien reçu, ou demandez-en un nouveau.</p></div>`
 
@@ -52,6 +54,7 @@ function SharedList({ token }) {
       const result = await (item.mine ? releaseItem : claimItem)(token, item.id)
       if (result === 'claimed' || result === 'released') {
         const taken = result === 'claimed'
+        if (taken) navigator.vibrate?.(15)
         setInitial((s) => { const next = new Set(s); next.delete(item.id); return next })
         setData({ ...list, items: list.items.map((i) => (i.id === item.id ? { ...i, taken, mine: taken } : i)) })
         toast(taken ? 'C’est noté. Personne ne saura que c’est vous.' : 'Le cadeau est de nouveau disponible.')
@@ -71,13 +74,7 @@ function SharedList({ token }) {
 
   return html`
     <article>
-      <header class="list-head">
-        <div>
-          <h1>${list.title}</h1>
-          <p class="list-meta">Pour ${list.recipient}. ${endLabel(list.ends_at)}.</p>
-          ${list.message && html`<p class="list-message">${list.message}</p>`}
-        </div>
-      </header>
+      <${Cover} list=${list} />
 
       ${list.is_owner
         ? html`<p class="notice">C’est votre liste, vue par vos proches. Ce qui est pris vous reste caché. <a href="#/listes">Revenir à mes listes</a></p>`
@@ -90,6 +87,7 @@ function SharedList({ token }) {
       ${!list.is_owner && present.length > 0 && html`
         <div class="guest-bar">
           <p><strong>${free === 0 ? 'Tout est déjà pris' : plural(free, 'cadeau encore libre', 'cadeaux encore libres')}</strong> sur ${present.length}</p>
+          <progress class=${`ribbon-${list.paper}`} max=${present.length} value=${present.length - free} aria-label="Cadeaux déjà pris"></progress>
           ${free < present.length && html`<label class="check"><input type="checkbox" checked=${hideTaken} onChange=${(e) => setHideTaken(e.target.checked)} />Masquer ceux déjà pris</label>`}
         </div>`}
 

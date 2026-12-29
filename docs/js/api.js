@@ -40,11 +40,15 @@ export const signUp = async (email, password, firstName) =>
 export const signOut = () => supabase.auth.signOut({ scope: 'local' })
 
 // Listes du créateur
+const known = new Map()
+/** Ce qu'on sait déjà d'une liste, pour afficher son en-tête sans attendre. */
+export const knownList = (id) => known.get(id)
 export async function myLists() {
   const lists = check(
     await supabase.from('wishlists').select('*, items(count)').is('items.removed_at', null).order('created_at', { ascending: false }),
   )
   rememberOwned(lists.map((l) => l.share_token))
+  lists.forEach((l) => known.set(l.id, l))
   return lists
 }
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i

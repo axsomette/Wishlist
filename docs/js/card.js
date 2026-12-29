@@ -29,7 +29,7 @@ export function Card({ item, overlay, muted, children }) {
     <li class=${`card ${muted ? 'card-muted' : ''}`}>
       ${item.url
         ? html`<a class="card-link" href=${item.url} target="_blank" rel="noopener noreferrer">${inner}
-            <span class="card-site">${siteName(item.url)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19" /></svg>
+            <span class="card-site"><span>${siteName(item.url)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19" /></svg>
             <span class="sr-only"> (nouvel onglet)</span></span></a>`
         : html`<div class="card-link">${inner}</div>`}
       ${overlay}

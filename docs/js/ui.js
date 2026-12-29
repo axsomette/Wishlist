@@ -1,4 +1,5 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact.js'
+import { endLabel } from './format.js'
 
 export const PAPERS = [
   ['pois', 'Pois'],
@@ -25,18 +26,29 @@ export const Wrap = ({ paper, label, mode = '' }) => html`
     ${label && html`<span class="tag">${label}</span>`}
   </div>`
 
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export function Dialog({ title, onClose, children }) {
   const ref = useRef()
+  // Un appui à côté ne doit pas faire perdre ce qui vient d'être saisi.
+  const typed = useRef(false)
   useEffect(() => {
     ref.current.showModal()
   }, [])
+  async function leave() {
+    const dialog = ref.current
+    if (!calm()) await dialog.animate({ opacity: [1, 0], translate: ['0 0', '0 24px'] }, { duration: 140, easing: 'ease-in' }).finished.catch(() => {})
+    dialog.close()
+  }
   return html`
     <dialog ref=${ref} onClose=${onClose} aria-labelledby="dialog-title"
-      onMouseDown=${(e) => e.target === ref.current && ref.current.close()}>
+      onCancel=${(e) => { if (e.target === ref.current) { e.preventDefault(); leave() } }}
+      onInput=${() => (typed.current = true)}
+      onMouseDown=${(e) => e.target === ref.current && !typed.current && leave()}>
       <div class="dialog-body">
         <header class="dialog-head">
           <h2 id="dialog-title">${title}</h2>
-          <button type="button" class="icon-button" aria-label="Fermer" onClick=${() => ref.current.close()}>
+          <button type="button" class="icon-button" aria-label="Fermer" onClick=${leave}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
           </button>
         </header>
@@ -47,6 +59,19 @@ export function Dialog({ title, onClose, children }) {
 
 export const Field = ({ label, hint, children }) => html`
   <label class="field"><span class="field-label">${label}</span>${children}${hint && html`<span class="field-hint">${hint}</span>`}</label>`
+
+export function PasswordField({ hint, ...props }) {
+  const [shown, setShown] = useState(false)
+  return html`
+    <div class="field">
+      <label class="field-label" for="password">Mot de passe</label>
+      <div class="password">
+        <input id="password" name="password" type=${shown ? 'text' : 'password'} required autocapitalize="off" spellcheck=${false} ...${props} />
+        <button type="button" class="link-button" aria-controls="password" onClick=${() => setShown(!shown)}>${shown ? 'Masquer' : 'Afficher'}<span class="sr-only"> le mot de passe</span></button>
+      </div>
+      ${hint && html`<span class="field-hint">${hint}</span>`}
+    </div>`
+}
 
 export const PaperPicker = ({ value, onChange }) => html`
   <fieldset class="papers">
@@ -129,6 +154,32 @@ export function useLoad(load, deps) {
   return { ...state, reload, setData: (data) => { latest.current++; setState({ data, error: null }) } }
 }
 
-export const Loading = () => html`<p class="page-message">Chargement…</p>`
+/** Silhouettes des cartes pendant le chargement ; elles n'apparaissent que si l'attente se remarque. */
+export const Ghosts = ({ count = 4 }) => html`
+  <div class="ghosts" role="status"><span class="sr-only">Chargement…</span>
+    <div class="cards" aria-hidden="true">${Array.from({ length: count }, (_, i) => html`<div class="ghost" key=${i}><i></i><b></b><b></b></div>`)}</div>
+  </div>`
+export const Loading = Ghosts
+
+/** En-tête d'une liste, dans son propre papier cadeau. */
+export const Cover = ({ list, children }) => html`
+  <header class="cover">
+    <${Wrap} paper=${list.paper} mode="still" />
+    <div class="cover-label">
+      <h1>${list.title}</h1>
+      <p class="list-meta">Pour ${list.recipient}. ${endLabel(list.ends_at)}.</p>
+      ${list.message && html`<p class="list-message">${list.message}</p>`}
+      ${children}
+    </div>
+  </header>`
+
+export function useTitle(title) {
+  useEffect(() => {
+    if (!title) return
+    const before = document.title
+    document.title = `${title} · Emballé`
+    return () => (document.title = before)
+  }, [title])
+}
 export const Failure = ({ message, retry }) => html`
   <div class="page-message"><p>${message}</p><button class="button" onClick=${retry}>Réessayer</button></div>`

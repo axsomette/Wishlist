@@ -72,10 +72,10 @@ for (const [label, options] of [['ordinateur', {}], ['iPhone', devices['iPhone 1
     // La créatrice : rien sur sa page, rien en ouvrant le lien, et une alerte si elle est déconnectée.
     await owner.reload()
     await card(owner, 'Casque').waitFor()
-    assert.equal(await owner.locator('.wrap').count(), 0)
+    assert.equal(await owner.locator('.card .wrap').count(), 0)
     await owner.goto(link)
     await owner.getByText('C’est votre liste').waitFor()
-    assert.equal(await owner.locator('.wrap').count(), 0)
+    assert.equal(await owner.locator('.card .wrap').count(), 0)
     await owner.getByRole('button', { name: 'Se déconnecter' }).click()
     await owner.getByRole('heading', { name: 'Est-ce votre liste ?' }).waitFor()
 
@@ -110,6 +110,43 @@ for (const [label, options] of [['ordinateur', {}], ['iPhone', devices['iPhone 1
     for (const page of [owner, paul, zoe]) assert.deepEqual(page.problems, [])
   })
 }
+
+test('accueil : la même liste vue des deux côtés', async () => {
+  const page = await open(browser, site.url, devices['iPhone 14'])
+  await page.getByRole('button', { name: 'Je le prends' }).first().click()
+  assert.equal(await page.locator('.demo .wrap').count(), 2)
+  await page.getByText('Vous voyez').click()
+  await page.getByText('Rien n’a bougé').waitFor()
+  assert.equal(await page.locator('.demo .wrap').count(), 0)
+  await page.getByText('Vos proches voient').click()
+  assert.equal(await page.locator('.demo .wrap').count(), 2)
+})
+
+test('formulaires : mot de passe affichable, saisie protégée, titre de page', async () => {
+  const page = await open(browser, `${site.url}#/connexion`)
+  const password = page.getByLabel('Mot de passe')
+  await password.fill('surprise')
+  await page.getByRole('button', { name: 'Afficher le mot de passe' }).click()
+  assert.equal(await password.getAttribute('type'), 'text')
+  await page.getByRole('button', { name: 'Masquer le mot de passe' }).click()
+  assert.equal(await password.getAttribute('type'), 'password')
+
+  await signUp(page, site.url)
+  await createList(page, 'Noël')
+  assert.equal(await page.title(), 'Noël · Emballé')
+  await page.getByRole('button', { name: 'Réglages' }).click()
+  await page.getByLabel('Nom de la liste').fill('Noël en famille')
+  await page.mouse.click(5, 5)
+  await page.waitForTimeout(400)
+  assert.equal(await page.locator('dialog').count(), 1, 'un appui à côté garde la saisie')
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Réglages' }).click()
+  await page.getByLabel('Nom de la liste').waitFor()
+  await page.mouse.click(5, 5)
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  assert.deepEqual(page.problems, [])
+})
 
 test('textes piégés : affichés tels quels, jamais exécutés', async () => {
   const page = await open(browser, site.url)
