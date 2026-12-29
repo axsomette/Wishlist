@@ -202,7 +202,10 @@ begin
   return new_id;
 end $$;
 
-revoke execute on all functions in schema public from public, anon, authenticated;
+revoke execute on function
+  public.check_ends_at(), public.get_shared_wishlist(text, text), public.claim_item(text, uuid, text),
+  public.release_item(text, uuid, text), public.reveal_wishlist(uuid), public.copy_remaining(uuid, text)
+  from public, anon, authenticated;
 grant execute on function public.get_shared_wishlist(text, text) to anon, authenticated;
 grant execute on function public.claim_item(text, uuid, text) to anon, authenticated;
 grant execute on function public.release_item(text, uuid, text) to anon, authenticated;
