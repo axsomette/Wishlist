@@ -41,7 +41,7 @@ for (const [label, options] of [['ordinateur', {}], ['iPhone', devices['iPhone 1
     await owner.getByLabel('Prix', { exact: true }).fill('')
     await confirmAdd(owner)
     await addProduct(owner, 'https://boutique-fermee.fr/lampe')
-    await owner.getByText('ne laisse pas lire ses fiches').waitFor()
+    await owner.getByText('refuse la lecture à distance').waitFor()
     await confirmAdd(owner)
 
     await card(owner, 'Une surprise').getByRole('button', { name: 'Modifier' }).click()
@@ -181,6 +181,72 @@ test('supprimer une liste depuis « Mes listes »', async () => {
   const guest = await open(browser, link)
   await guest.getByText('Liste introuvable').waitFor()
   assert.deepEqual([...page.problems, ...guest.problems], [])
+})
+
+// Des boutiques qui refusent les robots : seule la page affichée à l'écran est lisible.
+const SHOPS = {
+  // Façon Fnac : données structurées, prix coupé en morceaux, scripts étrangers interdits.
+  'casque.html': `<title>Casque audio | Grande Boutique</title><meta property="og:site_name" content="Grande Boutique">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Casque audio Nuage","image":"https://img.test/casque.svg","review":[{"reviewBody":"bien"}],"offers":{"@type":"Offer","price":"59.99","priceCurrency":"EUR"}}</script>
+    <h1>Casque audio Nuage</h1><div><del>79<sup>€99</sup></del> <span style="font-size:32px">59<sup>€99</sup></span></div><p>Livraison 2,99 €</p>`,
+  // Aucune donnée : tout se lit à l'œil.
+  'theiere.html': `<title>Boutique</title><h1>Théière &amp; tasses</h1><img src="https://img.test/theiere.svg" width="400" height="400">
+    <span style="text-decoration:line-through">45,00 €</span><b style="font-size:30px">34,00 €</b><div style="margin-top:2500px"><b style="font-size:50px">9 €</b></div>`,
+}
+async function useFavourite(page, base, shop) {
+  await page.route('https://boutique.test/*', (route) => route.fulfill({
+    contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': "script-src 'none'" },
+    body: `<!doctype html><html><head></head><body>${SHOPS[new URL(route.request().url()).pathname.slice(1)]}</body></html>`,
+  }))
+  await page.goto(`${base}#/favori`)
+  const code = await page.getByRole('link', { name: 'Ajouter à Emballé' }).getAttribute('href')
+  await page.goto(`https://boutique.test/${shop}`)
+  // Comme un vrai favori, l'évaluation directe passe outre la politique de scripts de la boutique.
+  await page.evaluate(`void ${decodeURIComponent(code.replace('javascript:', ''))}`).catch(() => {})
+  await page.waitForURL(/#\/ajout$/)
+}
+
+test('favori : une boutique qui bloque se remplit quand même', async () => {
+  const page = await open(browser, site.url)
+  await signUp(page, site.url)
+  await createList(page, 'Noël')
+  await useFavourite(page, site.url, 'casque.html')
+  await page.getByLabel('Nom').waitFor()
+  const values = () => Promise.all([page.getByLabel('Nom'), page.getByLabel('Prix', { exact: true }), page.getByLabel('Prix avant promo'), page.getByLabel('Lien du produit'), page.getByLabel('Adresse de la photo')].map((f) => f.inputValue()))
+  assert.deepEqual(await values(), ['Casque audio Nuage', '59,99', '79,99', 'https://boutique.test/casque.html', 'https://img.test/casque.svg'])
+  await page.getByRole('button', { name: 'Ajouter à la liste' }).click()
+  await card(page, 'Casque audio Nuage').getByText('−25').waitFor()
+
+  // Deux listes : on choisit.
+  await page.goto(`${site.url}#/listes`)
+  await createList(page, 'Anniversaire')
+  await useFavourite(page, site.url, 'theiere.html')
+  await page.getByRole('button', { name: 'Anniversaire' }).click()
+  assert.deepEqual(await values(), ['Théière & tasses', '34', '45', 'https://boutique.test/theiere.html', 'https://img.test/theiere.svg'])
+  await page.getByRole('button', { name: 'Ajouter à la liste' }).click()
+  await page.getByRole('heading', { name: 'Anniversaire' }).waitFor()
+  await card(page, 'Théière').waitFor()
+  await page.goto(`${site.url}#/ajout`)
+  await page.getByText('Rien à ajouter').waitFor()
+  assert.deepEqual(page.problems, [])
+})
+
+test('favori sans compte : le cadeau attend l’inscription', async () => {
+  const page = await open(browser, site.url)
+  await useFavourite(page, site.url, 'casque.html')
+  await page.getByText('Votre cadeau vous attend').waitFor()
+  await page.getByRole('link', { name: 'Créer un compte' }).click()
+  await page.getByLabel('Prénom').fill('Léa')
+  await page.getByLabel('E-mail').fill(`e2e-${crypto.randomUUID()}@example.com`)
+  await page.getByLabel('Mot de passe').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Créer mon compte' }).click()
+  await page.getByRole('button', { name: 'Créer une liste' }).click()
+  await page.getByLabel('Nom de la liste').fill('Mes 30 ans')
+  await page.getByRole('button', { name: 'Créer la liste' }).click()
+  await page.getByRole('button', { name: 'Ajouter à la liste' }).click()
+  await page.getByRole('heading', { name: 'Mes 30 ans' }).waitFor()
+  await card(page, 'Casque audio Nuage').waitFor()
+  assert.deepEqual(page.problems, [])
 })
 
 test('textes piégés : affichés tels quels, jamais exécutés', async () => {

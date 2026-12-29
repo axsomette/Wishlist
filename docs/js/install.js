@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 // Un iPad récent se présente comme un Mac, mais avec un écran tactile.
-const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 
 export function InstallButton() {
   const [, refresh] = useState(0)

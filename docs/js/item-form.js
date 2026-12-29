@@ -5,25 +5,32 @@ import { Dialog, Field, Form } from './ui.js'
 
 const EMPTY = { title: '', url: '', image_url: '', price: '', original_price: '', currency: 'EUR', note: '' }
 const CURRENCIES = ['EUR', 'CHF', 'GBP', 'USD', 'CAD']
+// Ces boutiques se lisent quand même, depuis le navigateur de la personne.
+const byFavourite = (why) => (site, link) => html`${why(site)} Pour tout remplir d’un geste, ouvrez la fiche et touchez votre favori Emballé.
+  <span class="notice-links"><a href=${link} target="_blank" rel="noopener noreferrer">Ouvrir la fiche</a><a href="#/favori">Installer le favori</a></span>`
 const FAILURES = {
-  blocked: (site) => `${site} ne laisse pas lire ses fiches automatiquement. Complétez les infos ci-dessous.`,
+  blocked: byFavourite((site) => `${site} refuse la lecture à distance.`),
   not_found: () => 'Cette page n’existe plus. Vérifiez le lien.',
-  empty: (site) => `Aucune info produit trouvée sur ${site}. Complétez-les ci-dessous.`,
+  empty: byFavourite((site) => `Aucune info produit trouvée à distance sur ${site}.`),
   forbidden: () => 'Ce lien ne mène pas à une boutique en ligne. Vérifiez-le.',
   too_many: () => 'Vous avez ajouté beaucoup de liens aujourd’hui : la lecture automatique reprendra demain. Complétez les infos ci-dessous.',
-  unreachable: (site) => `${site} ne répond pas. Complétez les infos ci-dessous ou réessayez plus tard.`,
+  unreachable: byFavourite((site) => `${site} ne répond pas à la lecture à distance.`),
 }
 
-/** Ajout ou modification d'un cadeau. Un `url` de départ déclenche la lecture de la page. */
-export function ItemForm({ item, url, listId, onSaved, onClose }) {
+const NO_PRICE = 'Le prix n’a pas été trouvé. Ajoutez-le ci-dessous si vous le connaissez.'
+
+/** Ajout ou modification d'un cadeau. Un `url` de départ déclenche la lecture de la page ; un `product` est déjà lu. */
+export function ItemForm({ item, product, url, listId, onSaved, onClose }) {
   const [values, setValues] = useState(
     item
       ? { ...EMPTY, ...item, url: item.url ?? '', image_url: item.image_url ?? '', price: asText(item.price), original_price: asText(item.original_price) }
-      : { ...EMPTY, url: url ?? '' },
+      : product
+        ? { ...EMPTY, title: product.title, url: product.url, image_url: product.images[0] ?? '', price: asText(product.price), original_price: asText(product.original_price), currency: product.currency ?? 'EUR' }
+        : { ...EMPTY, url: url ?? '' },
   )
-  const [images, setImages] = useState([])
+  const [images, setImages] = useState(product?.images ?? [])
   const [reading, setReading] = useState(false)
-  const [notice, setNotice] = useState(null)
+  const [notice, setNotice] = useState(product && product.price === null ? NO_PRICE : null)
   const set = (patch) => setValues((v) => ({ ...v, ...patch }))
   const bind = (name) => ({ value: values[name], onInput: (e) => set({ [name]: e.target.value }) })
 
@@ -32,8 +39,8 @@ export function ItemForm({ item, url, listId, onSaved, onClose }) {
     setNotice(null)
     const p = await readProduct(link)
     setReading(false)
-    if (!p.found) setNotice((FAILURES[p.reason] ?? FAILURES.unreachable)(siteName(link)))
-    else if (p.price === null) setNotice('Le prix n’a pas été trouvé. Ajoutez-le ci-dessous si vous le connaissez.')
+    if (!p.found) setNotice((FAILURES[p.reason] ?? FAILURES.unreachable)(siteName(link), link))
+    else if (p.price === null) setNotice(NO_PRICE)
     setImages(p.images)
     setValues((v) => ({
       ...v,

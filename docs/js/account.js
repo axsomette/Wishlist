@@ -1,5 +1,6 @@
 import { html, useState } from '../vendor/preact.js'
 import { signIn, signUp } from './api.js'
+import { pending } from './add-from-shop.js'
 import { Field, Form, PasswordField, useTitle, Wrap } from './ui.js'
 
 export function Account({ isNew = false }) {
@@ -18,6 +19,7 @@ export function Account({ isNew = false }) {
     <section class="account">
       <div class="account-box">
         <h1>${isNew ? 'Créez votre compte' : 'Bon retour'}</h1>
+        ${pending() && html`<p class="notice">Votre cadeau vous attend : ${isNew ? 'créez votre compte' : 'connectez-vous'} pour l’ajouter à une liste.</p>`}
         <${Form} onSubmit=${submit} submit=${isNew ? 'Créer mon compte' : 'Se connecter'} busy="Un instant…">
           ${isNew && html`<${Field} label="Prénom" hint="Vos proches le verront sur vos listes."><input name="first_name" required maxlength="40" autocomplete="given-name" /><//>`}
           <${Field} label="E-mail"><input name="email" type="email" required autocomplete="email" /><//>

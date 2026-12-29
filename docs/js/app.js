@@ -1,6 +1,7 @@
 import { html, render, useEffect, useState } from '../vendor/preact.js'
 import { onSession, signOut } from './api.js'
 import { Account } from './account.js'
+import { Favourite, Incoming, pending, receive } from './add-from-shop.js'
 import { Editor } from './editor.js'
 import { Guest } from './guest.js'
 import { Home } from './home.js'
@@ -11,7 +12,12 @@ import { calm, Loading, Toaster } from './ui.js'
 const go = (path) => (location.hash = path)
 
 function useRoute() {
-  const parse = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  const parse = () => {
+    const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+    // Le favori apporte un produit dans l'adresse : on le met de côté tout de suite.
+    if (parts[0] === 'ajout' && parts[1]) receive(parts.pop())
+    return parts
+  }
   const [route, setRoute] = useState(parse)
   useEffect(() => {
     // Quand le navigateur sait le faire, le paquet choisi se déplie jusqu'à devenir l'en-tête de la liste.
@@ -50,14 +56,18 @@ function App() {
 
   if (session === undefined) return html`<${Loading} />`
   const userId = session?.user.id
-  const needsAccount = page === 'listes' || page === 'liste'
+  const signing = page === 'connexion' || page === 'inscription'
+  const incoming = page === 'ajout' || (signing && pending())
+  const needsAccount = page === 'listes' || page === 'liste' || page === 'ajout'
 
   let content
   if (page === 'cadeaux' && id) content = html`<${Guest} key=${id + userId} token=${id} signedIn=${Boolean(session)} />`
   else if (needsAccount && !session) content = html`<${Account} />`
+  else if (page === 'favori') content = html`<${Favourite} />`
+  else if (incoming && session) content = html`<${Incoming} firstName=${session.user.user_metadata.first_name} />`
   else if (page === 'liste' && id) content = html`<${Editor} key=${id} id=${id} />`
-  else if (page === 'listes' || (session && (page === 'connexion' || page === 'inscription'))) content = html`<${Lists} firstName=${session.user.user_metadata.first_name} />`
-  else if (page === 'connexion' || page === 'inscription') content = html`<${Account} key=${page} isNew=${page === 'inscription'} />`
+  else if (page === 'listes' || (session && signing)) content = html`<${Lists} firstName=${session.user.user_metadata.first_name} />`
+  else if (signing) content = html`<${Account} key=${page} isNew=${page === 'inscription'} />`
   else content = html`<${Home} signedIn=${Boolean(session)} />`
 
   return html`

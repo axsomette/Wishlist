@@ -51,6 +51,7 @@ function AddBar({ onAdd }) {
       </div>
       <p id="add-error" class="form-error" role="alert" hidden=${!error}>Ce n’est pas un lien. Copiez l’adresse de la page du produit.</p>
       <button type="button" class="link-button" onClick=${() => onAdd(null)}>Ajouter sans lien</button>
+      <a class="link-button" href="#/favori">Depuis n’importe quelle boutique</a>
     </form>`
 }
 

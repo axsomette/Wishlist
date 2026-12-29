@@ -25,6 +25,10 @@ Limite : les invités n'ayant pas de compte, un créateur qui ouvre son lien dé
 - Un compte peut avoir 50 listes, et une liste 300 cadeaux.
 - La page n'exécute que ses propres scripts et ne contacte que sa base (Content-Security-Policy dans `docs/index.html`, à adapter si le projet Supabase change).
 
+## Boutiques qui bloquent la lecture à distance
+
+Certaines boutiques refusent les robots, donc `product-preview`. Le favori « Emballé » (`#/favori`) lit alors la fiche ouverte dans le navigateur de la personne : `docs/js/reader.js` ramasse, `docs/js/product.js` choisit et vérifie. Le favori reste chez les gens : toute amélioration va dans `product.js`, et le format qu'il envoie doit rester lisible.
+
 ## Appli installable
 
 `docs/manifest.webmanifest`, `docs/sw.js` (réseau d'abord, copie de secours hors ligne) et `docs/js/install.js` (bouton d'installation).
