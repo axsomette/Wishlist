@@ -10,7 +10,7 @@ function eq(actual: unknown, expected: unknown, label = '') {
 Deno.test('prix français et anglais', () => {
   const cases: [unknown, number | null][] = [
     ['1 299,90 €', 1299.9], ['1\u202f299,90\u00a0€', 1299.9], ['$1,299.90', 1299.9], ['129.9', 129.9], [49, 49],
-    ['1.299,00 €', 1299], ['1,299', 1299], ['129€90', 129.9], ['29 €', 29], ['0', null], ['gratuit', null], [null, null],
+    ['1.299,00 €', 1299], ['1,299', 1299], ['129€90', 129.9], ['1\u202f14999€', 1149.99], ['1 149 €', 1149], ['29 €', 29], ['0', null], ['gratuit', null], [null, null],
     ['1.299.000', 1299000], ['Prix : 12,5 €', 12.5],
   ]
   for (const [input, expected] of cases) eq(parsePrice(input), expected, String(input))
@@ -53,10 +53,18 @@ Deno.test('microdonnées', () => {
 
 Deno.test('Amazon', () => {
   const p = extractProduct(`<title>Amazon.fr</title><span id="productTitle">  Livre de cuisine </span>
-    <img id="landingImage" data-old-hires="https://m.media-amazon.com/a.jpg">
-    <span class="a-price"><span class="a-offscreen">19,99€</span></span>
-    <span class="basisPrice">Prix conseillé <span class="a-price"><span class="a-offscreen">29,99€</span></span></span>`, 'https://www.amazon.fr/dp/B0')
-  eq([p.title, p.images, p.price, p.original_price, p.currency], ['Livre de cuisine', ['https://m.media-amazon.com/a.jpg'], 19.99, 29.99, 'EUR'])
+    <img id="landingImage" data-old-hires="https://m.media-amazon.com/a.jpg" data-a-dynamic-image='{"https://m.media-amazon.com/a_petit.jpg":[1,1]}'>
+    <script>var d = {'colorImages': {'initial': [{"hiRes":"https://m.media-amazon.com/a.jpg"},{"hiRes":"https://m.media-amazon.com/b.jpg"}]}}</script>
+    <div class="carousel"><span class="a-price"><span class="a-offscreen">5,00€</span></span></div>
+    <div id="corePriceDisplay_desktop_feature_div"><span class="a-price"><span class="a-offscreen">19,99€</span></span>
+    <span class="basisPrice">Prix conseillé <span class="a-price"><span class="a-offscreen">29,99€</span></span></span></div>`, 'https://www.amazon.fr/dp/B0')
+  eq([p.title, p.images, p.price, p.original_price, p.currency], ['Livre de cuisine', ['https://m.media-amazon.com/a.jpg', 'https://m.media-amazon.com/b.jpg'], 19.99, 29.99, 'EUR'])
+})
+
+Deno.test('Amazon sans offre : le prix des autres articles est ignoré', () => {
+  const p = extractProduct(`<span id="productTitle">Console</span><div id="corePrice_desktop"></div>
+    <div class="carousel"><span class="a-price"><span class="a-offscreen">30,82€</span></span></div>`, 'https://www.amazon.fr/dp/B0')
+  eq([p.title, p.price], ['Console', null])
 })
 
 Deno.test('pas de promo inventée', () => {
@@ -67,8 +75,10 @@ Deno.test('pas de promo inventée', () => {
 Deno.test('page anti-robot et nom deviné', () => {
   eq(looksBlocked('<title>Just a moment...</title>'), true)
   eq(looksBlocked('<title>Robe en lin</title>'), false)
+  eq(looksBlocked('<script src="/challenge.js"></script>'), true)
   eq(titleFromUrl('https://www.fnac.com/Casque-audio-Sony-WH/a1234/w-4'), 'Casque audio Sony WH')
-  eq(titleFromUrl('https://x.fr/dp/B0ABC'), null)
+  eq(titleFromUrl('https://www.fnac.com/a1192194/J-K-Rowling-Harry-Potter'), 'J K Rowling Harry Potter')
+  eq(titleFromUrl('https://x.fr/fr-fr/dp/B0ABC'), null)
 })
 
 Deno.test('adresses privées refusées', () => {

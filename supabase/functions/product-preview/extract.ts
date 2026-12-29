@@ -27,6 +27,7 @@ interface Page {
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 const OLD_PRICE_CLASS =
   /(?:old|was|strike|striked|barre|barred|crossed|compare|original|list|regular|initial|ancien|before)[-_]*(?:at[-_]*)?(?:price|prix)|(?:price|prix)[-_]*(?:old|was|strike|barre|barred|crossed|compare|original|list|initial|ancien|before)/i
+const AMAZON_PRICE_ID = /^(corePrice|apex_|price_inside_buybox|kindle-price|price$)/
 /** Au-delà de cette distance du titre, un prix barré appartient sans doute à un autre produit. */
 const CROSSED_PRICE_RANGE = 60_000
 
@@ -45,6 +46,8 @@ function readPage(html: string): Page {
   let captures: Capture[] = []
   let depth = 0
   let h1Position = -1
+  // Zones Amazon : le bloc prix du produit, et l'ancien prix à l'intérieur. Ailleurs, ce sont d'autres articles.
+  let priceDepth = -1
   let basisDepth = -1
 
   const parser = new Parser({
@@ -64,10 +67,8 @@ function readPage(html: string): Page {
         else if (!isVoid) capture((t) => push(page.itemprops, attrs.itemprop, t))
       }
       if (name === 'img' && attrs.id === 'landingImage') {
-        if (attrs['data-old-hires']) page.amazon.images.push(attrs['data-old-hires'])
-        try {
-          page.amazon.images.push(...Object.keys(JSON.parse(attrs['data-a-dynamic-image'] ?? '{}')).reverse())
-        } catch { /* attribut illisible : on garde les autres images */ }
+        const src = attrs['data-old-hires'] || attrs['data-a-dynamic-image']?.match(/https:[^"]+/)?.[0]
+        if (src) page.amazon.images.push(src)
       }
       if (isVoid) return
 
@@ -76,10 +77,17 @@ function readPage(html: string): Page {
         h1Position = parser.startIndex
         capture((t) => (page.h1 = t))
       }
+      if (name === 'script' && !attrs.src && !attrs.type?.includes('json')) {
+        // Galerie Amazon : une adresse haute définition par photo.
+        capture((t) => {
+          if (t.includes('colorImages')) page.amazon.images.push(...[...t.matchAll(/"hiRes":"(https:[^"]+)"/g)].map((m) => m[1]))
+        })
+      }
       if (name === 'script' && /ld\+json/i.test(attrs.type ?? '')) capture((t) => page.jsonLd.push(t))
       if (attrs.id === 'productTitle') capture((t) => (page.amazon.title ||= t))
+      if (priceDepth < 0 && AMAZON_PRICE_ID.test(attrs.id ?? '')) priceDepth = depth
       if (basisDepth < 0 && /\bbasisPrice\b/.test(cls)) basisDepth = depth
-      if (/\ba-offscreen\b/.test(cls)) {
+      if (priceDepth >= 0 && /\ba-offscreen\b/.test(cls)) {
         const inBasis = basisDepth >= 0
         capture((t) => {
           if (inBasis) page.amazon.original ||= t
@@ -102,6 +110,7 @@ function readPage(html: string): Page {
         for (const c of closing) c.done(c.text.replace(/\s+/g, ' ').trim())
       }
       if (basisDepth === depth) basisDepth = -1
+      if (priceDepth === depth) priceDepth = -1
       depth--
     },
   }, { decodeEntities: true, lowerCaseAttributeNames: true })
@@ -181,7 +190,7 @@ function decodeHtml(value: string): string {
 
 function cleanTitle(title: string | null, site: string | null): string | null {
   if (!title) return null
-  let t = decodeHtml(title).replace(/\s+/g, ' ').trim()
+  let t = decodeHtml(title).replace(/[\u200b-\u200f\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim()
   if (site) {
     const parts = t.split(/\s+[|–—-]\s+/)
     const name = site.toLowerCase().replace(/^www\.|\.[a-z.]+$/g, '')
@@ -258,6 +267,7 @@ export function extractProduct(html: string, pageUrl: string): Product {
 export function looksBlocked(html: string): boolean {
   const title = html.match(/<title[^>]*>([^<]*)/i)?.[1] ?? ''
   if (/captcha|access denied|just a moment|un instant|attention required|robot|pardon our interruption|are you human|accès refusé|request blocked/i.test(title)) return true
+  if (!title && html.length < 1_000) return true
   return html.length < 20_000 && /captcha-delivery|validateCaptcha|cf-chl|px-captcha/i.test(html)
 }
 
@@ -267,8 +277,8 @@ export function titleFromUrl(url: string): string | null {
     .map((part) => {
       try { return decodeURIComponent(part) } catch { return part }
     })
-    .map((part) => part.replace(/\.(html?|php|aspx?)$/i, '').split(/[-_+\s]+/).filter((w) => /^\p{L}{2,}$|^\d{1,4}$/u.test(w)))
-    .filter((w) => w.filter((x) => /\p{L}/u.test(x)).length >= 2)
+    .map((part) => part.replace(/\.(html?|php|aspx?)$/i, '').split(/[-_+\s]+/).filter((w) => /^[\p{L}'’]+$|^\d{1,4}$/u.test(w)))
+    .filter((w) => w.filter((x) => /\p{L}{3,}/u.test(x)).length >= 2)
     .sort((a, b) => b.length - a.length)[0]
   if (!words) return null
   const t = words.join(' ')

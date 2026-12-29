@@ -4,6 +4,8 @@ export function parsePrice(value: unknown): number | null {
   if (typeof value !== 'string') return null
   // « 129€90 » → « 129,90 »
   const text = value.replace(/(\d)\s*€\s*(\d{2})(?!\d)/, '$1,$2')
+    // Amazon oublie la virgule au-delà de mille : « 1 14999€ » → « 1 149,99€ »
+    .replace(/(\d[\s\u00a0\u202f]\d{3})(\d{2})(?!\d)/, '$1,$2')
   const match = text.match(/\d(?:[\d.,'’\s\u00a0\u202f]*\d)?/)
   if (!match) return null
   let n = match[0].replace(/['’\s\u00a0\u202f]/g, '')
