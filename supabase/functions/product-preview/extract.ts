@@ -48,6 +48,7 @@ function readPage(html: string): Page {
   let h1Position = -1
   // Zones Amazon : le bloc prix du produit, et l'ancien prix à l'intérieur. Ailleurs, ce sont d'autres articles.
   let priceDepth = -1
+  let usedDepth = -1
   let basisDepth = -1
 
   const parser = new Parser({
@@ -85,7 +86,10 @@ function readPage(html: string): Page {
       }
       if (name === 'script' && /ld\+json/i.test(attrs.type ?? '')) capture((t) => page.jsonLd.push(t))
       if (attrs.id === 'productTitle') capture((t) => (page.amazon.title ||= t))
-      if (priceDepth < 0 && AMAZON_PRICE_ID.test(attrs.id ?? '')) priceDepth = depth
+      // Une offre d'occasion n'est pas le prix du cadeau.
+      if (usedDepth < 0 && /^(used|renewed)/i.test(attrs.id ?? '')) usedDepth = depth
+      if (usedDepth < 0 && attrs.id === 'apex-pricetopay-accessibility-label') capture((t) => (page.amazon.price ||= t))
+      if (priceDepth < 0 && usedDepth < 0 && AMAZON_PRICE_ID.test(attrs.id ?? '')) priceDepth = depth
       if (basisDepth < 0 && /\bbasisPrice\b/.test(cls)) basisDepth = depth
       if (priceDepth >= 0 && /\ba-offscreen\b/.test(cls)) {
         const inBasis = basisDepth >= 0
@@ -111,6 +115,7 @@ function readPage(html: string): Page {
       }
       if (basisDepth === depth) basisDepth = -1
       if (priceDepth === depth) priceDepth = -1
+      if (usedDepth === depth) usedDepth = -1
       depth--
     },
   }, { decodeEntities: true, lowerCaseAttributeNames: true })

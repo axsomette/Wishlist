@@ -61,7 +61,8 @@ export const createItem = async (values) => check(await supabase.from('items').i
 export const updateItem = async (id, values) => check(await supabase.from('items').update(values).eq('id', id).select().single())
 export const removeItem = async (id) => check(await supabase.from('items').update({ removed_at: new Date().toISOString() }).eq('id', id).select('id').single())
 export async function readProduct(url) {
-  const { data, error } = await supabase.functions.invoke('product-preview', { body: { url } })
+  // Depuis Paris : sinon certaines boutiques masquent les prix aux visiteurs hors d'Europe.
+  const { data, error } = await supabase.functions.invoke('product-preview', { body: { url }, region: 'eu-west-3' })
   if (error) {
     console.error(error)
     return { found: false, reason: 'unreachable', images: [] }

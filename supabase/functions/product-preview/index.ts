@@ -4,7 +4,7 @@ import { parsePrice } from './price.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-region',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
@@ -61,6 +61,9 @@ Deno.serve(async (req) => {
     if (page.status === 404 || page.status === 410) return failed('not_found')
     if (page.status >= 400 || looksBlocked(page.body)) return failed('blocked')
     const product = extractProduct(page.body, page.url)
+    // Un produit supprimé renvoie souvent vers un rayon ou l'accueil : adresse plus courte et pas de prix.
+    const segments = (u: string) => new URL(u).pathname.split('/').filter(Boolean).length
+    if (product.price === null && segments(page.url) < segments(url)) return failed('not_found')
     if (/cdn\.shopify\.com|Shopify\.shop/.test(page.body)) {
       const shopify = await readShopify(page.url, product.currency)
       if (shopify) Object.assign(product, shopify)

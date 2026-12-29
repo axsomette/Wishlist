@@ -63,8 +63,16 @@ Deno.test('Amazon', () => {
 
 Deno.test('Amazon sans offre : le prix des autres articles est ignoré', () => {
   const p = extractProduct(`<span id="productTitle">Console</span><div id="corePrice_desktop"></div>
+    <div id="usedBuySection"><span id="apex-pricetopay-accessibility-label">5,71 €</span></div>
     <div class="carousel"><span class="a-price"><span class="a-offscreen">30,82€</span></span></div>`, 'https://www.amazon.fr/dp/B0')
   eq([p.title, p.price], ['Console', null])
+})
+
+Deno.test('Amazon : prix porté par le texte d’accessibilité', () => {
+  const p = extractProduct(`<span id="productTitle">Lampe</span><div id="corePriceDisplay_desktop_feature_div">
+    <span id="apex-pricetopay-accessibility-label">24,90 € avec 17 pour cent d’économies</span><span class="a-offscreen"> </span>
+    <span class="basisPrice"><span class="a-offscreen">Prix conseillé : 29,99 €</span></span></div>`, 'https://www.amazon.fr/dp/B0')
+  eq([p.price, p.original_price], [24.9, 29.99])
 })
 
 Deno.test('pas de promo inventée', () => {
