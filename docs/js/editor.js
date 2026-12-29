@@ -1,10 +1,10 @@
 import { html, useEffect, useRef, useState } from '../vendor/preact.js'
-import { copyRemaining, deleteList, getList, knownList, removeItem, revealList, updateList } from './api.js'
+import { copyRemaining, getList, knownList, removeItem, revealList, updateList } from './api.js'
 import { Card } from './card.js'
 import { findUrl, isEnded, plural } from './format.js'
 import { ItemForm } from './item-form.js'
-import { ListForm } from './list-form.js'
-import { Cover, Dialog, Failure, Form, Ghosts, toast, useLoad, useTitle, Wrap } from './ui.js'
+import { DeleteList, ListForm } from './list-form.js'
+import { Bin, Cover, Dialog, Failure, Form, Ghosts, toast, useLoad, useTitle, Wrap } from './ui.js'
 
 const shareUrl = (list) => `${location.origin}${location.pathname}#/cadeaux/${list.share_token}`
 
@@ -147,22 +147,17 @@ export function Editor({ id }) {
                   <${Card} key=${item.id} item=${item}>
                     ${!ended && html`
                       <button class="button button-quiet" onClick=${() => setDialog({ type: 'item', item })}>Modifier</button>
-                      <button class="icon-button" aria-label="Retirer" title="Retirer" onClick=${() => setDialog({ type: 'remove', item })}>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6m4-6v6" /></svg></button>`}
+                      <button class="icon-button" aria-label="Retirer" title="Retirer" onClick=${() => setDialog({ type: 'remove', item })}><${Bin} /></button>`}
                   <//>`)}
               </ul>`}`}
 
-      <footer class="list-foot"><button class="link-button" onClick=${() => setDialog({ type: 'delete' })}>Supprimer cette liste</button></footer>
-
       ${dialog?.type === 'share' && html`<${Share} list=${list} onClose=${close} />`}
       ${dialog?.type === 'item' && html`<${ItemForm} item=${dialog.item} url=${dialog.url} listId=${id} onClose=${close} onSaved=${saved} />`}
-      ${dialog?.type === 'settings' && html`<${ListForm} list=${list} onClose=${close}
+      ${dialog?.type === 'settings' && html`<${ListForm} list=${list} onClose=${close} onDelete=${() => setDialog({ type: 'delete' })}
         onSave=${async (values) => { await updateList(id, values); saved('Réglages enregistrés.') }} />`}
       ${dialog?.type === 'remove' && html`<${Dialog} title="Retirer ce cadeau ?" onClose=${close}>
         <p>« ${dialog.item.title} » disparaîtra de la liste. Si quelqu’un l’avait déjà pris, cette personne continuera à le voir.</p>
         <${Form} danger submit="Retirer" busy="Un instant…" onSubmit=${async () => { await removeItem(dialog.item.id); saved('Cadeau retiré.') }} /><//>`}
-      ${dialog?.type === 'delete' && html`<${Dialog} title="Supprimer cette liste ?" onClose=${close}>
-        <p>Les cadeaux et les réservations seront effacés pour tout le monde. Le lien partagé ne marchera plus.</p>
-        <${Form} danger submit="Supprimer la liste" busy="Suppression…" onSubmit=${async () => { await deleteList(id); toast('Liste supprimée.'); location.hash = '/listes' }} /><//>`}
+      ${dialog?.type === 'delete' && html`<${DeleteList} list=${list} onClose=${close} onDeleted=${() => (location.hash = '/listes')} />`}
     </article>`
 }

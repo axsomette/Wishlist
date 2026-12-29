@@ -173,6 +173,8 @@ export const Cover = ({ list, children }) => html`
     </div>
   </header>`
 
+export const Bin = () => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6m4-6v6" /></svg>`
+
 export function useTitle(title) {
   useEffect(() => {
     if (!title) return

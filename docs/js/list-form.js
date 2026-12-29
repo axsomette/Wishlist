@@ -1,9 +1,17 @@
 import { html, useState } from '../vendor/preact.js'
+import { deleteList } from './api.js'
 import { endOfDay, toDay } from './format.js'
-import { Dialog, Field, Form, PaperPicker } from './ui.js'
+import { Dialog, Field, Form, PaperPicker, toast } from './ui.js'
+
+/** Confirmation avant de supprimer une liste, depuis « Mes listes » ou ses réglages. */
+export const DeleteList = ({ list, onClose, onDeleted }) => html`
+  <${Dialog} title="Supprimer cette liste ?" onClose=${onClose}>
+    <p>« ${list.title} », ses cadeaux et les réservations seront effacés pour tout le monde. Le lien partagé ne marchera plus. C’est définitif.</p>
+    <${Form} danger submit="Supprimer la liste" busy="Suppression…" onSubmit=${async () => { await deleteList(list.id); toast('Liste supprimée.'); onDeleted() }} />
+  <//>`
 
 /** Création et réglages d'une liste. */
-export function ListForm({ list, firstName, onSave, onClose }) {
+export function ListForm({ list, firstName, onSave, onClose, onDelete }) {
   const [paper, setPaper] = useState(list?.paper ?? 'pois')
   const day = list?.ends_at ? toDay(new Date(list.ends_at)) : ''
   const today = toDay(new Date())
@@ -31,5 +39,6 @@ export function ListForm({ list, firstName, onSave, onClose }) {
         <${Field} label="Un mot pour vos proches (facultatif)"><textarea name="message" rows="3" maxlength="500" defaultValue=${list?.message}></textarea><//>
         <${PaperPicker} value=${paper} onChange=${setPaper} />
       <//>
+      ${onDelete && html`<div class="dialog-danger"><button type="button" class="link-button" onClick=${onDelete}>Supprimer cette liste</button></div>`}
     <//>`
 }

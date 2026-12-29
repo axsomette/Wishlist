@@ -60,7 +60,10 @@ export async function getList(id) {
 }
 export const createList = async (values) => check(await supabase.from('wishlists').insert(values).select().single())
 export const updateList = async (id, values) => check(await supabase.from('wishlists').update(values).eq('id', id).select().single())
-export const deleteList = async (id) => check(await supabase.from('wishlists').delete().eq('id', id))
+export async function deleteList(id) {
+  check(await supabase.from('wishlists').delete().eq('id', id))
+  known.delete(id)
+}
 export const revealList = async (id) => check(await supabase.rpc('reveal_wishlist', { p_id: id }))
 export const copyRemaining = async (id, title) => check(await supabase.rpc('copy_remaining', { p_id: id, p_title: title }))
 

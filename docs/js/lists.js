@@ -2,16 +2,19 @@ import { html, useState } from '../vendor/preact.js'
 import { createList, myLists } from './api.js'
 import { endLabel, isEnded, plural } from './format.js'
 import { InstallButton } from './install.js'
-import { ListForm } from './list-form.js'
-import { Failure, Loading, useLoad, useTitle, Wrap } from './ui.js'
+import { DeleteList, ListForm } from './list-form.js'
+import { Bin, Failure, Loading, useLoad, useTitle, Wrap } from './ui.js'
 
 export function Lists({ firstName }) {
   const { data: lists, error, reload } = useLoad(myLists, [])
   const [creating, setCreating] = useState(false)
   const [chosen, setChosen] = useState(null)
+  const [removing, setRemoving] = useState(null)
   useTitle('Mes listes')
   if (!lists) return error ? html`<${Failure} message=${error} retry=${reload} />` : html`<${Loading} />`
 
+  // Hors des deux affichages ci-dessous : supprimer la dernière liste passe de l'un à l'autre.
+  const removal = removing && html`<${DeleteList} list=${removing} onClose=${() => setRemoving(null)} onDeleted=${() => { setRemoving(null); reload() }} />`
   const form = creating && html`<${ListForm} firstName=${firstName} onClose=${() => setCreating(false)}
     onSave=${async (values) => { const list = await createList(values); location.hash = `/liste/${list.id}` }} />`
 
@@ -21,7 +24,7 @@ export function Lists({ firstName }) {
         <h1>Votre première liste</h1>
         <p>Un anniversaire, Noël, une naissance : donnez-lui un nom, vous ajouterez les cadeaux ensuite.</p>
         <button class="button button-large" onClick=${() => setCreating(true)}>Créer une liste</button>
-      </section><${InstallButton} />${form}`
+      </section><${InstallButton} />${form}${removal}`
   }
 
   return html`
@@ -41,7 +44,8 @@ export function Lists({ firstName }) {
                 <span>${isEnded(list) && !list.revealed_at ? 'Terminée, à ouvrir' : endLabel(list.ends_at)}</span>
               </span>
             </a>
+            <button class="icon-button" aria-label=${`Supprimer « ${list.title} »`} title="Supprimer" onClick=${() => setRemoving(list)}><${Bin} /></button>
           </li>`)}
       </ul>
-    </section><${InstallButton} />${form}`
+    </section><${InstallButton} />${form}${removal}`
 }

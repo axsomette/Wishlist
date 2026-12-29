@@ -102,6 +102,7 @@ for (const [label, options] of [['ordinateur', {}], ['iPhone', devices['iPhone 1
     await owner.getByRole('button', { name: 'Créer la liste' }).click()
     await owner.getByRole('heading', { name: 'Noël' }).waitFor()
     assert.equal(await owner.locator('.card').count(), 3)
+    await owner.getByRole('button', { name: 'Réglages' }).click()
     await owner.getByRole('button', { name: 'Supprimer cette liste' }).click()
     await owner.getByRole('button', { name: 'Supprimer la liste' }).click()
     await toast(owner, 'Liste supprimée')
@@ -146,6 +147,40 @@ test('formulaires : mot de passe affichable, saisie protégée, titre de page', 
   await page.mouse.click(5, 5)
   await page.locator('dialog').waitFor({ state: 'detached' })
   assert.deepEqual(page.problems, [])
+})
+
+test('supprimer une liste depuis « Mes listes »', async () => {
+  const page = await open(browser, site.url, devices['iPhone 14'])
+  await signUp(page, site.url)
+  await createList(page, 'Noël')
+  const link = await invitation(page)
+  await page.goto(`${site.url}#/listes`)
+  await page.getByRole('button', { name: 'Nouvelle liste' }).click()
+  await page.getByLabel('Nom de la liste').fill('Anniversaire')
+  await page.getByRole('button', { name: 'Créer la liste' }).click()
+  await page.getByRole('heading', { name: 'Anniversaire' }).waitFor()
+  await page.goto(`${site.url}#/listes`)
+
+  // Renoncer ne supprime rien.
+  await page.getByRole('button', { name: 'Supprimer « Noël »' }).click()
+  await page.getByText('« Noël », ses cadeaux').waitFor()
+  await page.getByRole('button', { name: 'Fermer' }).click()
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.box').count(), 2)
+
+  await page.getByRole('button', { name: 'Supprimer « Noël »' }).click()
+  await page.getByRole('button', { name: 'Supprimer la liste' }).click()
+  await page.waitForFunction(() => document.querySelectorAll('.box').length === 1)
+  await page.getByText('Anniversaire').waitFor()
+
+  // La dernière : on revient à l'accueil des listes, et l'ancien lien ne mène plus à rien.
+  await page.getByRole('button', { name: 'Supprimer « Anniversaire »' }).click()
+  await page.getByRole('button', { name: 'Supprimer la liste' }).click()
+  await page.getByText('Votre première liste').waitFor()
+  assert.equal(await page.locator('dialog').count(), 0)
+  const guest = await open(browser, link)
+  await guest.getByText('Liste introuvable').waitFor()
+  assert.deepEqual([...page.problems, ...guest.problems], [])
 })
 
 test('textes piégés : affichés tels quels, jamais exécutés', async () => {

@@ -91,6 +91,10 @@ test('écrans sur téléphone', async (t) => {
   await page.goto(`${site.url}#/listes`)
   await page.locator('.box').waitFor()
   await t.test('mes listes', () => check(page, 'mes-listes'))
+  await page.getByRole('button', { name: /^Supprimer «/ }).first().click()
+  await t.test('suppression de liste', () => check(page, 'suppression-liste'))
+  await page.getByRole('button', { name: 'Fermer' }).click()
+  await page.locator('dialog').waitFor({ state: 'detached' })
 
   const guest = await open(browser, link, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   await guest.getByRole('button', { name: 'Je le prends' }).first().click()
