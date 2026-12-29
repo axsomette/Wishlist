@@ -14,7 +14,7 @@ major_version = 17
 enabled = true
 site_url = "https://axsomette.github.io/Wishlist/"
 enable_signup = true
-minimum_password_length = 8
+minimum_password_length = 10
 
 [auth.email]
 enabled = true

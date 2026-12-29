@@ -14,9 +14,20 @@ Les règles sont dans la base, pas dans la page :
 - Si le créateur connecté ouvre le lien d'invitation, la base ne renvoie aucun état de réservation.
 - `reveal_wishlist` refuse de répondre avant la date de fin. Une fois la liste ouverte, sa date ne peut plus changer.
 - Une réservation ne contient ni nom, ni compte, ni date : seulement l'empreinte d'un secret aléatoire gardé par le navigateur de l'invité, qui lui permet d'annuler.
+- Seules les vraies colonnes des tables sont lisibles, jamais les colonnes système : `xmax` garde la trace d'une réservation. Toute nouvelle colonne doit donc recevoir son propre `grant select`.
 - Un cadeau ne peut avoir qu'une réservation (clé primaire), même si deux personnes cliquent en même temps.
 
 Limite : les invités n'ayant pas de compte, un créateur qui ouvre son lien déconnecté, sur un autre appareil, est vu comme un invité.
+
+## Autres protections
+
+- `product-preview` exige un compte, refuse toute adresse interne (redirections comprises) et se limite à 150 lectures par jour et par compte.
+- Un compte peut avoir 50 listes, et une liste 300 cadeaux.
+- La page n'exécute que ses propres scripts et ne contacte que sa base (Content-Security-Policy dans `docs/index.html`, à adapter si le projet Supabase change).
+
+## Appli installable
+
+`docs/manifest.webmanifest`, `docs/sw.js` (réseau d'abord, copie de secours hors ligne) et `docs/js/install.js` (bouton d'installation).
 
 ## Développer
 
@@ -24,8 +35,10 @@ Limite : les invités n'ayant pas de compte, un créateur qui ouvre son lien dé
 npm install
 npx supabase start           # base locale
 npm run dev                  # http://localhost:8080
-npm run test:api             # règles de secret, contre la base locale
-npm run test:preview         # lecture des fiches produit (Deno)
+npm test                     # tests unitaires du site
+npm run test:preview         # lecture des fiches produit et protections réseau (Deno)
+npm run test:api             # règles de secret et droits, contre la base locale
+npm run test:e2e             # parcours et écrans mobiles dans Chromium (Playwright, base locale)
 npm run vendor               # après une mise à jour des bibliothèques
 ```
 

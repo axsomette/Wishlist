@@ -29,7 +29,14 @@ export function visitorSecret(token) {
 
 // Les listes créées sur cet appareil : évite qu'un créateur déconnecté ouvre son propre lien et gâche tout.
 const OWNED = 'emballe:mes-listes'
-export const ownedTokens = () => JSON.parse(read(OWNED) ?? '[]')
+export function ownedTokens() {
+  try {
+    const tokens = JSON.parse(read(OWNED))
+    return Array.isArray(tokens) ? tokens : []
+  } catch {
+    return []
+  }
+}
 export function rememberOwned(tokens) {
   write(OWNED, JSON.stringify([...new Set([...ownedTokens(), ...tokens])]))
 }

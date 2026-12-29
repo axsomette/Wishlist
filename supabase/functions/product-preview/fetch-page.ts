@@ -17,21 +17,25 @@ export function isPrivateIp(ip: string): boolean {
       (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) ||
       (a === 198 && (b === 18 || b === 19))
   }
-  // IPv6 : seul l'espace public 2000::/3 est accepté.
-  return !/^[23][0-9a-f]{3}:/.test(ip.toLowerCase())
+  // IPv6 : seul l'espace public 2000::/3 est accepté, sans les tunnels Teredo (2001:0::) et 6to4 (2002::),
+  // qui peuvent contenir une adresse IPv4 privée.
+  const v6 = ip.toLowerCase()
+  return !/^[23][0-9a-f]{3}:/.test(v6) || /^2001:0{0,4}:/.test(v6) || v6.startsWith('2002:')
 }
 
 /** Refuse tout ce qui ne mène pas à un site web public. */
 async function assertPublic(url: URL): Promise<void> {
-  const host = url.hostname.toLowerCase()
+  // « exemple.internal. » désigne la même machine que « exemple.internal ».
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '')
   const literal = host.startsWith('[') || /^[\d.]+$/.test(host)
   if (
     !/^https?:$/.test(url.protocol) || url.port || url.username || url.password || literal ||
-    !host.includes('.') || /\.(local|internal|localhost|lan|home|arpa)$/.test(host)
+    !host.includes('.') || /\.(local|internal|intranet|localhost|localdomain|lan|home|corp|arpa|test|invalid|onion)$/.test(host)
   ) throw new Error('forbidden')
 
   const lookups = await Promise.allSettled([Deno.resolveDns(host, 'A'), Deno.resolveDns(host, 'AAAA')])
   const ips = lookups.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+  if (!ips.length) throw new Error('unresolved')
   if (ips.some(isPrivateIp)) throw new Error('forbidden')
 }
 

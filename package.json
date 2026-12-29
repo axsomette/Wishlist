@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "npx --yes http-server docs -p 8080 -c-1",
     "vendor": "node scripts/vendor.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
     "test:preview": "deno test --allow-env supabase/functions/product-preview",
-    "test:api": "node --test tests/api.test.mjs"
+    "test:api": "node --test tests/api.test.mjs",
+    "test:e2e": "node --test tests/e2e/*.test.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/hanken-grotesk": "^6.0.1",

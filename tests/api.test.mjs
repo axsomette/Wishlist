@@ -25,7 +25,7 @@ const sql = (query) => execFileSync('psql', [DB, '-qAt', '-c', query]).toString(
 
 async function signUp() {
   const email = `t${crypto.randomUUID()}@example.com`
-  const { data } = await call('/auth/v1/signup', { body: { email, password: 'motdepasse-test' } })
+  const { data } = await call('/auth/v1/signup', { body: { email, password: 'mot-de-passe-test' } })
   assert.ok(data.access_token, JSON.stringify(data))
   return data.access_token
 }
@@ -87,6 +87,23 @@ test('le créateur ne peut rien apprendre avant la fin', async () => {
   assert.ok((await call(`/rest/v1/items?id=eq.${taken.id}`, { method: 'DELETE', token: owner })).status >= 400)
 })
 
+test('aucune trace interne de PostgreSQL ne trahit une réservation', async () => {
+  // Réserver verrouille la ligne du cadeau et y laisse un numéro de transaction (xmax) : il doit rester illisible.
+  const list = await newList(owner)
+  const item = await newItem(owner, list.id)
+  await rpc('claim_item', { p_token: list.share_token, p_item: item.id, p_visitor: visitor() })
+  for (const table of ['items', 'wishlists']) {
+    for (const column of ['xmax', 'xmin', 'cmax', 'cmin', 'ctid', 'tableoid']) {
+      const get = (query) => call(`/rest/v1/${table}?${query}`, { method: 'GET', token: owner })
+      assert.ok((await get(`select=id,${column}`)).status >= 400, `${table}.${column} lisible`)
+      assert.ok((await get(`select=id&${column}=not.is.null`)).status >= 400, `${table}.${column} utilisable en filtre`)
+      assert.ok((await get(`select=id&order=${column}`)).status >= 400, `${table}.${column} utilisable en tri`)
+    }
+  }
+  const patch = await call(`/rest/v1/items?id=eq.${item.id}&select=id,xmax`, { method: 'PATCH', token: owner, body: { note: 'x' } })
+  assert.ok(patch.status >= 400, 'xmax lisible après une modification')
+})
+
 test('un cadeau retiré reste visible pour la personne qui l’a pris', async () => {
   const list = await newList(owner)
   const item = await newItem(owner, list.id)
@@ -131,16 +148,76 @@ test('les listes des autres sont inaccessibles', async () => {
   assert.equal((await rpc('get_shared_wishlist', { p_token: 'inconnu' })).data, null)
 })
 
+test('impossible de falsifier une liste ou un cadeau', async () => {
+  const list = await newList(owner)
+  const other = await newList(owner)
+  const item = await newItem(owner, list.id)
+  const stranger = (await call('/auth/v1/user', { method: 'GET', token: await signUp() })).data.id
+  for (const body of [{ owner_id: stranger }, { share_token: 'facile' }, { revealed_at: null }, { id: crypto.randomUUID() }]) {
+    assert.ok((await call(`/rest/v1/wishlists?id=eq.${list.id}`, { method: 'PATCH', token: owner, body })).status >= 400, JSON.stringify(body))
+    assert.ok((await call('/rest/v1/wishlists', { token: owner, body: { title: 'x', recipient: 'x', ...body } })).status >= 400, JSON.stringify(body))
+  }
+  assert.ok((await call(`/rest/v1/items?id=eq.${item.id}`, { method: 'PATCH', token: owner, body: { wishlist_id: other.id } })).status >= 400)
+  for (const body of [{ title: ' ' }, { title: 'x'.repeat(201) }, { price: -1 }, { currency: 'euro' }, { note: 'x'.repeat(301) }]) {
+    assert.ok((await call(`/rest/v1/items?id=eq.${item.id}`, { method: 'PATCH', token: owner, body })).status >= 400, JSON.stringify(body).slice(0, 40))
+  }
+})
+
+test('un invité ne peut agir que sur la liste de son lien', async () => {
+  const [mine, other] = [await newList(owner), await newList(owner)]
+  const item = await newItem(owner, other.id)
+  const claim = (p_token, p_visitor) => rpc('claim_item', { p_token, p_item: item.id, p_visitor })
+  assert.equal((await claim(mine.share_token, visitor())).data, 'not_found')
+  for (const bad of ['court', '', null, 'x'.repeat(101)]) assert.ok((await claim(other.share_token, bad)).status >= 400, String(bad))
+  assert.equal((await shared(other, visitor())).items[0].taken, false)
+  const keys = Object.keys((await shared(other, visitor())))
+  assert.ok(!keys.some((k) => /owner_id|token|revealed|^id$/.test(k)), `rien de privé dans la vue invité : ${keys}`)
+})
+
+test('seules les fonctions prévues sont appelables, aucune table n’est ouverte sans compte', () => {
+  const granted = (role) => sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('${role}', p.oid, 'execute')`)
+  assert.equal(granted('anon'), 'claim_item,get_shared_wishlist,release_item')
+  assert.equal(granted('authenticated'), 'claim_item,copy_remaining,count_preview,get_shared_wishlist,release_item,reveal_wishlist')
+  const tables = sql("select string_agg(distinct table_name || ':' || grantee, ',') from information_schema.column_privileges where table_schema = 'public' and grantee in ('anon', 'authenticated')")
+  assert.deepEqual(tables.split(',').sort(), ['items:authenticated', 'wishlists:authenticated'])
+  assert.equal(sql("select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity"), '0')
+  assert.equal(sql("select count(*) from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and not 'search_path=\"\"' = any(proconfig)"), '0')
+})
+
+test('limites : listes, cadeaux et lectures de produits', async () => {
+  const token = await signUp()
+  const { id } = (await call('/auth/v1/user', { method: 'GET', token })).data
+  const list = await newList(token)
+  sql(`insert into wishlists (owner_id, title, recipient) select '${id}', 'x', 'x' from generate_series(1, 49)`)
+  const more = await call('/rest/v1/wishlists', { token, body: { title: 'x', recipient: 'x' } })
+  assert.deepEqual([more.status, more.data.message], [400, 'TOO_MANY_LISTS'])
+  sql(`insert into items (wishlist_id, title) select '${list.id}', 'x' from generate_series(1, 300)`)
+  const item = await call('/rest/v1/items', { token, body: { wishlist_id: list.id, title: 'x' } })
+  assert.deepEqual([item.status, item.data.message], [400, 'TOO_MANY_ITEMS'])
+
+  assert.equal((await rpc('count_preview', {}, token)).data, true)
+  sql(`update preview_usage set used = 150 where user_id = '${id}'`)
+  assert.equal((await rpc('count_preview', {}, token)).data, false)
+  sql(`update preview_usage set day = current_date - 1 where user_id = '${id}'`)
+  assert.equal((await rpc('count_preview', {}, token)).data, true, 'le compteur repart chaque jour')
+  assert.ok((await rpc('count_preview', {})).status >= 400)
+  assert.ok((await call('/rest/v1/preview_usage?select=*', { method: 'GET', token })).status >= 400)
+})
+
 test('adresses dangereuses refusées', async () => {
   const list = await newList(owner)
-  const res = await call('/rest/v1/items', { token: owner, body: { wishlist_id: list.id, title: 'x', url: 'javascript:alert(1)' } })
-  assert.equal(res.status, 400)
+  for (const field of ['url', 'image_url']) {
+    for (const value of ['javascript:alert(1)', ' javascript:alert(1)', 'data:text/html,x', 'vbscript:x', '//evil.fr', 'file:///etc/passwd']) {
+      const res = await call('/rest/v1/items', { token: owner, body: { wishlist_id: list.id, title: 'x', [field]: value } })
+      assert.equal(res.status, 400, `${field} ${value}`)
+    }
+  }
 })
 
 test('lecture de produit réservée aux comptes connectés, réseau interne refusé', async () => {
   assert.equal((await call('/functions/v1/product-preview', { body: { url: 'https://example.com' } })).status, 401)
   assert.equal((await call('/functions/v1/product-preview', { token: KEY, body: { url: 'https://example.com' } })).status, 401)
-  for (const url of ['http://127.0.0.1/', 'http://169.254.169.254/latest', 'http://kong:8000/', 'file:///etc/passwd']) {
+  for (const url of ['http://127.0.0.1/', 'http://169.254.169.254/latest', 'http://kong:8000/', 'http://localhost./', 'http://metadata.google.internal./', 'file:///etc/passwd']) {
     const { data } = await call('/functions/v1/product-preview', { token: owner, body: { url } })
     assert.deepEqual([data.found, data.reason], [false, 'forbidden'], url)
   }

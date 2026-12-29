@@ -10,10 +10,12 @@ const MESSAGES = {
   invalid_credentials: 'E-mail ou mot de passe incorrect.',
   user_already_exists: 'Un compte existe déjà avec cet e-mail. Connectez-vous.',
   email_exists: 'Un compte existe déjà avec cet e-mail. Connectez-vous.',
-  weak_password: 'Choisissez un mot de passe plus long ou moins courant (8 caractères minimum).',
+  weak_password: 'Choisissez un mot de passe plus long ou moins courant (10 caractères minimum).',
   email_address_invalid: 'Cette adresse e-mail ne semble pas valide.',
   validation_failed: 'Vérifiez l’adresse e-mail et le mot de passe.',
   over_request_rate_limit: 'Trop d’essais à la suite. Patientez quelques minutes.',
+  TOO_MANY_LISTS: 'Vous avez atteint le maximum de 50 listes. Supprimez-en une pour continuer.',
+  TOO_MANY_ITEMS: 'Cette liste a atteint le maximum de 300 cadeaux.',
   ENDS_AT_PAST: 'La date de fin doit être dans le futur.',
   ENDS_AT_LOCKED: 'La liste a déjà été ouverte : sa date de fin ne peut plus changer.',
 }
@@ -45,7 +47,9 @@ export async function myLists() {
   rememberOwned(lists.map((l) => l.share_token))
   return lists
 }
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export async function getList(id) {
+  if (!UUID.test(id)) return null
   const list = check(await supabase.from('wishlists').select('*, items(*)').eq('id', id).order('created_at', { referencedTable: 'items' }).maybeSingle())
   if (list) rememberOwned([list.share_token])
   return list

@@ -5,6 +5,16 @@ export function money(value, currency) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: whole ? 0 : 2 }).format(value)
 }
 
+/** Prix saisi au clavier : « 1 299,90 » → 1299.9, vide → null. */
+export function amount(text) {
+  const clean = String(text).replace(/\s/g, '').replace(',', '.')
+  if (clean === '') return null
+  const n = Number(clean)
+  if (!/^\d*\.?\d*$/.test(clean) || !Number.isFinite(n) || n >= 1e8) throw new Error('Un prix doit être un nombre, par exemple 29,90.')
+  return n
+}
+export const asText = (n) => (n === null || n === undefined ? '' : (Number.isInteger(n) ? String(n) : n.toFixed(2)).replace('.', ','))
+
 export function discount(item) {
   if (item.price === null || item.original_price === null || item.original_price <= item.price) return null
   return Math.round((1 - item.price / item.original_price) * 100) || null

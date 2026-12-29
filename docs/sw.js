@@ -29,7 +29,7 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE)
   try {
     const response = await fetch(request)
-    if (response.ok) await cache.put(request, response.clone())
+    if (response.status === 200) cache.put(request, response.clone()).catch(() => {})
     return response
   } catch (error) {
     const saved = await cache.match(request, { ignoreSearch: true }) ?? (request.mode === 'navigate' && await cache.match('./'))

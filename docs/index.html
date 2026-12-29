@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- Seuls les scripts du site s'exécutent, et seule sa base peut être appelée. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data:; connect-src 'self' https://ahbcmjfmooxoupshwclz.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Emballé, la liste de cadeaux qui garde le secret</title>
   <meta name="description" content="Créez votre liste de cadeaux, partagez un lien. Vos proches voient ce qui est déjà pris, vous non.">

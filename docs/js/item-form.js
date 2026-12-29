@@ -1,6 +1,6 @@
 import { html, useEffect, useState } from '../vendor/preact.js'
 import { createItem, readProduct, updateItem } from './api.js'
-import { findUrl, siteName } from './format.js'
+import { amount, asText, findUrl, siteName } from './format.js'
 import { Dialog, Field, Form } from './ui.js'
 
 const EMPTY = { title: '', url: '', image_url: '', price: '', original_price: '', currency: 'EUR', note: '' }
@@ -10,16 +10,9 @@ const FAILURES = {
   not_found: () => 'Cette page n’existe plus. Vérifiez le lien.',
   empty: (site) => `Aucune info produit trouvée sur ${site}. Complétez-les ci-dessous.`,
   forbidden: () => 'Ce lien ne mène pas à une boutique en ligne. Vérifiez-le.',
+  too_many: () => 'Vous avez ajouté beaucoup de liens aujourd’hui : la lecture automatique reprendra demain. Complétez les infos ci-dessous.',
   unreachable: (site) => `${site} ne répond pas. Complétez les infos ci-dessous ou réessayez plus tard.`,
 }
-
-const amount = (text) => {
-  const n = Number(String(text).replace(/\s/g, '').replace(',', '.'))
-  if (text === '') return null
-  if (!Number.isFinite(n) || n < 0 || n >= 1e8) throw new Error('Un prix doit être un nombre, par exemple 29,90.')
-  return n
-}
-const asText = (n) => (n === null || n === undefined ? '' : (Number.isInteger(n) ? String(n) : n.toFixed(2)).replace('.', ','))
 
 /** Ajout ou modification d'un cadeau. Un `url` de départ déclenche la lecture de la page. */
 export function ItemForm({ item, url, listId, onSaved, onClose }) {

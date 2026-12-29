@@ -20,8 +20,8 @@ export function Account({ isNew = false }) {
         <${Form} onSubmit=${submit} submit=${isNew ? 'Créer mon compte' : 'Se connecter'} busy="Un instant…">
           ${isNew && html`<${Field} label="Prénom" hint="Vos proches le verront sur vos listes."><input name="first_name" required maxlength="40" autocomplete="given-name" /><//>`}
           <${Field} label="E-mail"><input name="email" type="email" required autocomplete="email" /><//>
-          <${Field} label="Mot de passe" hint=${isNew && '8 caractères minimum.'}>
-            <input name="password" type="password" required minlength=${isNew ? 8 : undefined} autocomplete=${isNew ? 'new-password' : 'current-password'} />
+          <${Field} label="Mot de passe" hint=${isNew && '10 caractères minimum.'}>
+            <input name="password" type="password" required minlength=${isNew ? 10 : undefined} autocomplete=${isNew ? 'new-password' : 'current-password'} />
           <//>
         <//>
         <a class="link-button" href=${isNew ? '#/connexion' : '#/inscription'}>${isNew ? 'J’ai déjà un compte' : 'Créer un compte'}</a>
