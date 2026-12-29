@@ -1,15 +1,15 @@
 import { html, useEffect, useState } from '../vendor/preact.js'
 import { createItem, readProduct, updateItem } from './api.js'
+import { FavouriteGuide } from './favourite.js'
 import { amount, asText, findUrl, siteName } from './format.js'
 import { Dialog, Field, Form } from './ui.js'
 
 const EMPTY = { title: '', url: '', image_url: '', price: '', original_price: '', currency: 'EUR', note: '' }
 const CURRENCIES = ['EUR', 'CHF', 'GBP', 'USD', 'CAD']
-// Ces boutiques se lisent quand même, depuis le navigateur de la personne.
-const byFavourite = (why) => (site, link) => html`${why(site)} Pour tout remplir d’un geste, ouvrez la fiche et touchez votre favori Emballé.
-  <span class="notice-links"><a href=${link} target="_blank" rel="noopener noreferrer">Ouvrir la fiche</a><a href="#/favori">Installer le favori</a></span>`
+// Ces boutiques se lisent quand même, depuis le navigateur de la personne : on lui montre comment.
+const byFavourite = (why) => (site, link) => html`<p>${why(site)} Votre navigateur, lui, peut la lire :</p><${FavouriteGuide} link=${link} /><p>Vous préférez l’écrire vous-même ? Le formulaire est juste en dessous.</p>`
 const FAILURES = {
-  blocked: byFavourite((site) => `${site} refuse la lecture à distance.`),
+  blocked: byFavourite((site) => `${site} refuse que l’on lise sa fiche à distance.`),
   not_found: () => 'Cette page n’existe plus. Vérifiez le lien.',
   empty: byFavourite((site) => `Aucune info produit trouvée à distance sur ${site}.`),
   forbidden: () => 'Ce lien ne mène pas à une boutique en ligne. Vérifiez-le.',
@@ -39,7 +39,9 @@ export function ItemForm({ item, product, url, listId, onSaved, onClose }) {
     setNotice(null)
     const p = await readProduct(link)
     setReading(false)
-    if (!p.found) setNotice((FAILURES[p.reason] ?? FAILURES.unreachable)(siteName(link), link))
+    // Le favori ajoute un cadeau : il ne sert à rien pour actualiser celui-ci.
+    if (!p.found && item && !['not_found', 'too_many'].includes(p.reason)) setNotice(`${siteName(link)} n’a pas voulu donner son prix. Corrigez-le ci-dessous s’il a changé.`)
+    else if (!p.found) setNotice((FAILURES[p.reason] ?? FAILURES.unreachable)(siteName(link), link))
     else if (p.price === null) setNotice(NO_PRICE)
     setImages(p.images)
     setValues((v) => ({
@@ -70,7 +72,7 @@ export function ItemForm({ item, product, url, listId, onSaved, onClose }) {
   return html`
     <${Dialog} title=${item ? 'Modifier le cadeau' : 'Ajouter un cadeau'} onClose=${onClose}>
       ${reading && html`<p class="reading" role="status">Lecture de la page sur ${siteName(values.url)}…</p>`}
-      ${notice && html`<p class="notice" role="status">${notice}</p>`}
+      ${notice && html`<div class="notice" role="status">${notice}</div>`}
       <${Form} onSubmit=${submit} submit=${item ? 'Enregistrer' : 'Ajouter à la liste'} busy="Enregistrement…" disabled=${reading} class=${reading ? 'is-reading' : ''}>
         <${Field} label="Nom"><input required maxlength="200" ...${bind('title')} /><//>
         <div class="price-row">

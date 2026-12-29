@@ -41,7 +41,7 @@ for (const [label, options] of [['ordinateur', {}], ['iPhone', devices['iPhone 1
     await owner.getByLabel('Prix', { exact: true }).fill('')
     await confirmAdd(owner)
     await addProduct(owner, 'https://boutique-fermee.fr/lampe')
-    await owner.getByText('refuse la lecture à distance').waitFor()
+    await owner.getByText('refuse que l’on lise sa fiche').waitFor()
     await confirmAdd(owner)
 
     await card(owner, 'Une surprise').getByRole('button', { name: 'Modifier' }).click()
@@ -199,7 +199,7 @@ async function useFavourite(page, base, shop) {
     body: `<!doctype html><html><head></head><body>${SHOPS[new URL(route.request().url()).pathname.slice(1)]}</body></html>`,
   }))
   await page.goto(`${base}#/favori`)
-  const code = await page.getByRole('link', { name: 'Ajouter à Emballé' }).getAttribute('href')
+  const code = await page.locator('.guide a[href^="javascript:"]').getAttribute('href')
   await page.goto(`https://boutique.test/${shop}`)
   // Comme un vrai favori, l'évaluation directe passe outre la politique de scripts de la boutique.
   await page.evaluate(`void ${decodeURIComponent(code.replace('javascript:', ''))}`).catch(() => {})
@@ -229,6 +229,29 @@ test('favori : une boutique qui bloque se remplit quand même', async () => {
   await page.goto(`${site.url}#/ajout`)
   await page.getByText('Rien à ajouter').waitFor()
   assert.deepEqual(page.problems, [])
+})
+
+test('boutique bloquée : le mode d’emploi s’affiche pour le bon appareil', async () => {
+  for (const [options, label, step] of [[devices['iPhone 14'], 'iPhone', 'Ajouter aux favoris'], [devices['Pixel 7'], 'Android', 'l’étoile'], [{}, 'Ordinateur', 'barre de favoris']]) {
+    const page = await open(browser, site.url, options)
+    await signUp(page, site.url)
+    await createList(page, 'Noël')
+    await addProduct(page, 'https://www.bloquee.fr/lampe')
+    const guide = page.locator('.guide')
+    assert.ok(await guide.getByLabel(label).isChecked(), label)
+    assert.match(await guide.innerText(), new RegExp(step))
+    assert.equal(await guide.getByRole('link', { name: 'Ouvrir la fiche' }).getAttribute('href'), 'https://www.bloquee.fr/lampe')
+    await guide.getByText('Android').click()
+    assert.match(await guide.innerText(), /Chrome/)
+    // La saisie à la main reste possible.
+    await page.getByLabel('Nom').fill('Lampe')
+    await confirmAdd(page)
+    // Favori déjà utilisé : l'installation se replie.
+    await page.evaluate(() => localStorage.setItem('emballe:favori', '1'))
+    await addProduct(page, 'https://www.bloquee.fr/lampe')
+    assert.equal(await page.locator('.guide details').evaluate((d) => d.open), false)
+    assert.deepEqual(page.problems, [])
+  }
 })
 
 test('favori sans compte : le cadeau attend l’inscription', async () => {

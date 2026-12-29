@@ -235,10 +235,13 @@ dialog[open] { animation: rise .25s var(--ease); }
 .install p { flex: 1 1 200px; font-weight: 600; }
 .install-steps { display: grid; gap: 14px; padding-left: 1.3em; list-style: decimal; }
 .install-steps .button { display: flex; margin-top: 8px; }
-.notice-links { display: flex; flex-wrap: wrap; gap: 0 18px; }
-.notice-links a { display: flex; align-items: center; min-height: 44px; }
-.favourite { display: grid; gap: 18px; justify-items: start; max-width: 40em; padding-top: 12px; }
-.favourite h2 { margin-top: 12px; }
+.favourite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: start; max-width: 40em; padding-top: 12px; }
+.guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; margin: 12px 0; font-weight: 450; }
+.guide .sides { justify-self: start; }
+.notice .sides { background: var(--blanc); }
+.guide summary, .guide-title { min-height: 44px; padding: 10px 0; font-weight: 750; font-size: 1.125rem; cursor: pointer; }
+.guide-title { cursor: auto; }
+.guide .button { width: fit-content; }
 .incoming { display: grid; gap: 14px; justify-items: start; max-width: 34em; padding-top: 12px; }
 .incoming > p { overflow-wrap: anywhere; }
 .incoming ul { display: grid; gap: 10px; width: 100%; }
@@ -333,6 +336,8 @@ dialog[open] { animation: rise .25s var(--ease); }
   .price strong { font-size: 1.125rem; }
   .price s { font-size: .9375rem; }
   .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide .sides { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .guide .sides span { padding: 6px 4px; font-size: .9375rem; }
   .sides span { padding: 6px; font-size: 1rem; }
   .tag { left: 6px; bottom: 6px; padding: 3px 9px 3px 20px; font-size: .875rem; }
   .tag::before { left: 8px; width: 6px; height: 6px; }
@@ -355,3 +360,4 @@ dialog[open] { animation: rise .25s var(--ease); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; }
 }
+@media (max-width: 350px) { .guide .sides { grid-template-columns: 4fr 4fr 5fr; } .guide .sides span { font-size: .875rem; } }

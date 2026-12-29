@@ -72,6 +72,7 @@ test('écrans sur téléphone', async (t) => {
   await confirmAdd(page)
   for (const p of ['theiere', 'livre', 'lampe']) {
     await addProduct(page, `https://www.une-boutique-au-nom-vraiment-tres-long.fr/${p}`)
+    if (p === 'lampe') await t.test('boutique bloquée', () => check(page, 'boutique-bloquee'))
     await confirmAdd(page)
   }
   await t.test('liste remplie', () => check(page, 'liste-remplie'))
@@ -92,7 +93,7 @@ test('écrans sur téléphone', async (t) => {
   await page.locator('.box').waitFor()
   await t.test('mes listes', () => check(page, 'mes-listes'))
   await page.goto(`${site.url}#/favori`)
-  await page.getByRole('button', { name: 'Copier le favori' }).waitFor()
+  await page.getByRole('button', { name: 'Copier le favori' }).or(page.getByRole('link', { name: 'Ajouter à Emballé' })).waitFor()
   await t.test('favori', () => check(page, 'favori'))
   await page.goto(`${site.url}#/listes`)
   await page.locator('.box').waitFor()
