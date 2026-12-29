@@ -1,0 +1,44 @@
+import { html, useState } from '../vendor/preact.js'
+import { createList, myLists } from './api.js'
+import { endLabel, isEnded, plural } from './format.js'
+import { ListForm } from './list-form.js'
+import { Failure, Loading, useLoad, Wrap } from './ui.js'
+
+export function Lists({ firstName }) {
+  const { data: lists, error, reload } = useLoad(myLists, [])
+  const [creating, setCreating] = useState(false)
+  if (!lists) return error ? html`<${Failure} message=${error} retry=${reload} />` : html`<${Loading} />`
+
+  const form = creating && html`<${ListForm} firstName=${firstName} onClose=${() => setCreating(false)}
+    onSave=${async (values) => { const list = await createList(values); location.hash = `/liste/${list.id}` }} />`
+
+  if (!lists.length) {
+    return html`
+      <section class="empty">
+        <h1>Votre première liste</h1>
+        <p>Un anniversaire, Noël, une naissance : donnez-lui un nom, vous ajouterez les cadeaux ensuite.</p>
+        <button class="button button-large" onClick=${() => setCreating(true)}>Créer une liste</button>
+      </section>${form}`
+  }
+
+  return html`
+    <section>
+      <div class="page-head">
+        <h1>Mes listes</h1>
+        <button class="button" onClick=${() => setCreating(true)}>Nouvelle liste</button>
+      </div>
+      <ul class="boxes">
+        ${lists.map((list) => html`
+          <li key=${list.id}>
+            <a class="box" href=${`#/liste/${list.id}`}>
+              <${Wrap} paper=${list.paper} mode="still" />
+              <span class="box-label">
+                <strong>${list.title}</strong>
+                <span>${plural(list.items[0].count, 'cadeau', 'cadeaux')}</span>
+                <span>${isEnded(list) && !list.revealed_at ? 'Terminée, à ouvrir' : endLabel(list.ends_at)}</span>
+              </span>
+            </a>
+          </li>`)}
+      </ul>
+    </section>${form}`
+}

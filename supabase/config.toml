@@ -1,0 +1,26 @@
+project_id = "wishlist"
+
+[api]
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "https://axsomette.github.io/Wishlist/"
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enabled = true
+# Le SMTP intégré de Supabase n'envoie qu'aux membres du projet : les comptes
+# sont donc actifs dès l'inscription, sans e-mail de confirmation.
+enable_confirmations = false
+
+[functions.product-preview]
+verify_jwt = true
